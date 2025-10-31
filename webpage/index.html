@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>ESP FPGASim</title>
+    <link rel="stylesheet" href="/webpage/style.css">
+</head>
+
+<body>
+    <header>
+        <h1>ESP FPGASim</h1>
+        <p class="subtitle">Learn Digital Logic and VHDL Using a ESP</p>
+    </header>
+
+    <main>
+        <section id="left">
+            <h2> Logic Rules</h2>
+            <div id="logic-rules" class="rules"></div>
+            <div class="controls">
+                <button id="add-rule">Add Rule</button>
+                <button id="upload-rules">Send Rules</button>
+            </div>
+
+            <h3>🔧 Inputs (simulate)</h3>
+            <div id="input-pins" class="pins-grid"></div>
+        </section>
+
+        <section id="right">
+            <h2> VHDL Translator</h2>
+            <p>Paste concurrent signal assignments (e.g. <code>P19 &lt;= (A and B) or not C;</code>)</p>
+            <textarea id="vhdl-input" placeholder="Paste VHDL here..." spellcheck="false"></textarea>
+            <div class="vhdl-actions">
+                <button id="translate-vhdl">Translate</button>
+                <button id="upload-vhdl">Translate & Send</button>
+                <button id="clear-vhdl" class="secondary">Clear</button>
+            </div>
+
+            <h3> Parsed Rules</h3>
+            <div id="parsed-rules"></div>
+
+            <h3> Pin Status</h3>
+            <div class="pins">
+                <div>
+                    <h4>Inputs</h4>
+                    <div id="input-state" class="pins-grid small"></div>
+                </div>
+                <div>
+                    <h4>Outputs</h4>
+                    <div id="output-pins" class="pins-grid small"></div>
+                </div>
+            </div>
+
+            <h3> VHDL → Logic Notes</h3>
+            <p class="muted">Supported: <code>and / or / xor / not / nand / nor / xnor</code>. Multi-bit vectors and
+                sequential code are not parsed <b> only simple concurrent assignments.</b></p>
+        </section>
+    </main>
+
+    <footer>
+        <p>LogicX 2025 | Built by Ayman</p>
+    </footer>
+
+    <script src="/webpage/script.js"></script>
+</body>
+
+</html>
