@@ -1,127 +1,101 @@
 # ESP-FPGA-SIM
 
-ESP-FPGA-SIM is a small educational project that turns an ESP32 into a tiny FPGA-like logic simulator.
-This helps in learning Digital logic without a expensive FPGA board.
-The ESP hosts a webpage where gates can be directly programed using simple VHDL.
-The GPIO is used for inputs/Outputs.
+ESP-FPGA-SIM is a tiny educational tool that pretends your ESP32 is an FPGA so you don't have to buy an actual FPGA to learn digital logic (cus we are broke). It serves a web UI, accepts simple VHDL-like concurrent assignments, evaluates logic rules, and toggles GPIOs accordingly.
 
-## Highlights
+This README has two personalities:
 
-- Live web UI served by the ESP32 (or open the `webpage/` files locally for development)
-- VHDL translator for simple concurrent signal assignments (auto-convert to boolean expressions)
-- Browser-side preview (simulate inputs) and upload of logic rules to the ESP32
-- Small, self-contained evaluator on the ESP32 that evaluates expressions and drives outputs
+- The easy route (Arduino): "be a good boy" — use Arduino IDE or PlatformIO, and everything will mostly just work.
+- The i know my shit route (ESP-IDF + FreeRTOS): "suffer a little" — more power, more control, and the joy of wrestling with `esp_netif` and `gpio_config_t` bitmasks at 2 AM With 3 white Monsters worth of caffine.
 
-## Quick summary
+Pick your Path and I'll guide you.
 
-- AP SSID (softAP): `ESP32_FPGASim`
-- AP password: `12345678`
-- Websocket endpoint: `/ws`
-- Upload logic API: `POST /updateLogic` (JSON: { rules: [ { output: <pin>, expression: "(A&B)|!C" } ] })
+Quick facts
 
-## Files & structure
+- SoftAP SSID: `ESP32_FPGASim`
+- SoftAP password: `12345678`
+- Websocket endpoint (Arduino sketch): `/ws`
+- Upload rules API: `POST /updateLogic` with JSON `{ "rules": [{"output": 19, "expression": "(A&B)|!C"}, ...] }`
 
-- `ESP32_LogicSim.ino` — main sketch: sets up WiFi softAP, HTTP server, websocket, receives rules and runs the main loop.
-- `LogicEngine.h` — expression parser/evaluator (infix -> postfix, evaluates boolean ops, reads input pins and writes outputs).
-- `PinMap.h` — arrays defining `inputPins[]` and `outputPins[]` used throughout the project.
-- `WebInterface.h` — HTML/CSS/JS embedded as PROGMEM strings (served from the ESP32 firmware for standalone use).
-- `webpage/` — same web UI provided as static files (`index.html`, `script.js`, `style.css`) for local editing and preview.
+Files you care about
 
-## Pin mapping
+- `ESP32_LogicSim.ino` — Arduino sketch (easy mode)
+- `esp-idf/` — native ESP-IDF port (hard mode, includes `main/` with `main.cpp`, `LogicEngine.h`, `PinMap.h`, `WebInterface.h`)
+- `LogicEngine.h` — expression parser/evaluator
+- `PinMap.h` — change inputs (A..G) and outputs here
+- `WebInterface.h` / `webpage/` — the web UI (embedded strings and local editable copy)
 
-The pin layout is defined in `PinMap.h`. Current defaults:
+Pins (defaults — change them in `PinMap.h` if you like pain-free reconfiguration)
 
-- Inputs (A..G): `inputPins[] = {26, 27, 25, 33, 32, 35, 34}`
-- Outputs: `outputPins[] = {19, 18, 5, 17, 16, 4, 0, 2}`
+- Inputs A..G: `26, 27, 25, 33, 32, 35, 34`
+- Outputs: `19, 18, 5, 17, 16, 4, 0, 2`
 
-Note: Inputs map to letters A..G in order (A → 26, B → 27, ...). Output pins are full GPIO numbers you map to VHDL signals (for example `P19` maps to pin 19 if you use that naming convention).
+Watch out: some pins are input-only or affect boot. If you set an output on a boot pin you will learn the meaning of the word "brick".
 
-Caution: Some pins on ESP32 are boot-related or input-only (e.g., GPIO0, GPIO2 affect boot mode; GPIO34/35 are input-only). Double-check your hardware wiring and change `PinMap.h` if needed.
+Operators supported (translator and evaluator)
 
-## Supported operators
-
-The evaluator (both browser and ESP code) supports these operators (case-insensitive in VHDL translator):
-
-- AND  → `&`
-- OR   → `|`
-- XOR  → `^`
-- NOT  → `!`
-- NAND → `~&` (represented in the translator/evaluator)
-- NOR  → `~|`
+- AND → `&`
+- OR → `|`
+- XOR → `^`
+- NOT → `!`
+- NAND → `~&`
+- NOR → `~|`
 - XNOR → `~^`
 
-Examples:
-
-- Rule object: { "output": 19, "expression": "(A&B) | !C" }
-- VHDL concurrent assignment: `P19 <= (A and B) or not C;` (translator converts to our expression format)
-
-## How to use
-
-1. Build & flash the sketch to an ESP32 using Arduino IDE or PlatformIO. The project uses standard libraries: WiFi, ESPAsyncWebServer, AsyncTCP, ArduinoJson. Ensure these are installed in your environment.
-
-2. Boot the ESP32. It will start a soft AP named `ESP32_FPGASim` (password `12345678`). Connect a phone or laptop to that AP.
-
-3. Open a browser and navigate to `http://192.168.4.1/` (or just open the root page after connecting) to use the web UI. The UI will show input pins A..G, allow adding rules or translating VHDL, preview outputs and upload rules.
-
-4. In the web UI you can:
-	- Add logic rules manually (pick an output pin and enter an expression)
-	- Paste simple concurrent VHDL assignments and click Translate → the UI will auto-map signals like `P19` to pin 19 if available
-	- Preview results by toggling simulated inputs
-	- Upload rules to the device; the ESP evaluates rules continuously and updates the output GPIOs.
-
-## API / Websocket
-
-- GET `/` — main page (served from PROGMEM or from `webpage/` files depending on the build).
-- GET `/style.css` and `/script.js` — static web assets.
-- POST `/updateLogic` — accepts JSON: `{ "rules": [ { "output": <pin>, "expression": "..." } ] }`. The server replaces the rules and returns 200.
-- Websocket `/ws` — ESP sends a JSON object with pin states (numeric keys like `"19": 1` and letter keys `"A": 1`) so the UI can update pins live.
-
-## Development vs embedded UI
-
-- `WebInterface.h` contains the same HTML/CSS/JS embedded and served from the ESP's flash (PROGMEM). Use this to run the UI from the ESP without external hosting.
-- The `webpage/` folder contains the files for local editing and quick preview. If you open `webpage/index.html` locally, the JS expects the same API paths but uses `/webpage/` paths for assets — use the static files for local dev and the embedded version for the device.
-
-## Example VHDL translation
-
-Paste this into the VHDL textarea in the UI:
+Example VHDL (paste into the UI):
 
 ```
 P19 <= (A and B) or not C;
 P18 <= A xor B;
 ```
 
-Translate → map outputs if necessary → upload.
+How to use — Arduino (the "good boy" route)
 
-## Implementation notes & caveats
+1. Open the `.ino` in Arduino IDE or import into PlatformIO.
+2. Make sure you have these libraries installed: `ESPAsyncWebServer`, `AsyncTCP`, `ArduinoJson`.
+3. Build and flash to ESP32.
+4. Connect to WiFi SSID `ESP32_FPGASim` (pw `12345678`) and open `http://192.168.4.1/`.
 
-- The evaluator uses a simple shunting-yard (infix→postfix) algorithm. It expects expressions made of single-letter inputs (A..G), parentheses, and supported operators.
-- Inputs are read with `digitalRead()` and for the sketch are configured with `INPUT_PULLDOWN`. If you wire external switches, make sure the line idles the correct way for your hardware.
-- The code currently uses `delay(100)` in the main loop to control evaluation frequency — lower values use more CPU and power.
-- Boot-sensitive pins: Using GPIO0, GPIO2, GPIO15 (etc.) for outputs may affect the ESP boot mode. Check the ESP32 datasheet when changing `outputPins`.
+This path is fast, forgiving, and ideal if you want to hack VHDL → logic without wrestling with SDK internals.
 
-## Build and dependencies
+How to use — ESP-IDF + FreeRTOS (the "suffer a little" route)
 
-Required Arduino libraries (install via Library Manager or PlatformIO):
+1. Install ESP-IDF. Follow the official guide: https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/
+2. Open PowerShell and initialize the ESP-IDF environment (use the `export.bat` or the PowerShell shortcut provided by the installer).
+3. From this repo, change into `esp-idf/` and run these commands:
 
-- WiFi (built-in)
-- ESPAsyncWebServer
-- AsyncTCP
-- ArduinoJson
+```powershell
+cd '~\ESP-FPGA-SIM\esp-idf'
+idf.py set-target esp32
+idf.py menuconfig
+idf.py build
+idf.py -p <PORT> flash monitor
+```
 
-If you use PlatformIO, add these libs to `platformio.ini` or install them via the library manager in Arduino IDE.
+Replace `<PORT>` with your serial port (COMx). If you enjoy debugging, leave out the `-p` and stare at the logs until you feel enligh.
 
-## File-by-file reference
+Notes about the ESP-IDF port
 
-- `ESP32_LogicSim.ino` — main program flow: WiFi softAP, server endpoints, websocket and rule handling. See `notifyPins()` to understand the JSON status messages sent to clients.
-- `LogicEngine.h` — contains `simplify()`, `infixToPostfix()`, `evaluatePostfix()` and `evaluateLogic(expr, outPin)` which runs the result onto a GPIO.
-- `PinMap.h` — edit this to change which pins correspond to A..G and which are candidate outputs.
-- `WebInterface.h` — embedded static web UI strings (MAIN_HTML, MAIN_CSS, MAIN_JS) used by the sketch.
-- `webpage/` — alternate, editable copy of the UI files for local development and preview.
+- The native port uses `esp_http_server` and `cJSON` (no Arduino core required).
+- The web UI is embedded in `main/WebInterface.h` so you can flash a single binary and be done.
+- The client will attempt WebSocket for live pin updates but falls back to polling `/pins` if needed.
 
-## Troubleshooting
+Which should you pick?
 
-- If the UI doesn't show live output updates, ensure the websocket connects: the page attempts `ws://<host>/ws`. When using the embedded UI served by the ESP, this should connect automatically.
-- If outputs don't change after uploading rules, open Serial to inspect messages — the sketch prints a line when logic is updated. Also ensure your expressions use the supported syntax.
+- Want fast iteration, familiar APIs, and to avoid RTOS headaches? Use Arduino. Be a good boy.
+- Want more control, lower-level networking, and the joy of explicit init sequences? Use ESP-IDF and join the suffering club.
 
+Troubleshooting quick hits
 
+- If the page doesn't update live, check the websocket or `/pins` polling endpoint.
+- If outputs don't change, inspect serial logs and make sure your rules uploaded successfully.
+- If flashing fails, double-check pin usage: avoid using boot-changing pins as outputs during development.
 
+Want me to help? I can:
+
+- Move the web UI to LittleFS so you can edit JS/CSS without rebuilding.
+- Add a native WebSocket server for push updates.
+- Run a static scan and fix compile errors in the ESP-IDF port.
+
+If you want the comfy chair and instant gratification, go Arduino. If you want to feel like a systems engineer and earn your bragging rights, go ESP-IDF. Either way, you'll end up with blinking LEDs and maybe a slightly bruised ego.
+
+LMFAOOO
