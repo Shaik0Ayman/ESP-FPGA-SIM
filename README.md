@@ -123,16 +123,5 @@ If you use PlatformIO, add these libs to `platformio.ini` or install them via th
 - If the UI doesn't show live output updates, ensure the websocket connects: the page attempts `ws://<host>/ws`. When using the embedded UI served by the ESP, this should connect automatically.
 - If outputs don't change after uploading rules, open Serial to inspect messages — the sketch prints a line when logic is updated. Also ensure your expressions use the supported syntax.
 
-## License
 
-Assumed MIT License for this repo. If you prefer a different license, update `LICENSE` accordingly.
 
-## Next steps (suggested)
-
-- Add a small CLI test harness (unit tests) for `LogicEngine` conversions and evaluation.
-- Add a `platformio.ini` or sample Arduino `boards` notes to make flashing easier.
-- Add examples folder with sample VHDL files mapped to outputs for quick demos.
-
----
-
-If you want, I can: generate a `platformio.ini` for this project, add a sample `LICENSE` (MIT), and create a short unit-test harness (a small Arduino-style test or a native test for the expression parsing). Which would you like me to do next?
